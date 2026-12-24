@@ -40,29 +40,36 @@ if [ ${#MISSING_TOOLS[@]} -ne 0 ]; then
     exit 1
 fi
 
-# Create output directory
-mkdir -p "$OUTPUT_DIR"
+# Output directory will be created by livemedia-creator
+# Remove it if it exists to avoid conflicts
+rm -rf "$OUTPUT_DIR"
 
-# Build custom packages first
+# Clean up any stale anaconda processes or PID files
+echo "Cleaning up any stale anaconda processes..."
+sudo pkill -9 anaconda 2>/dev/null || true
+sudo rm -f /var/run/anaconda.pid 2>/dev/null || true
+
+# Build custom packages first (optional - ISO can build without custom packages)
 echo -e "${GREEN}Building custom packages...${NC}"
-"$SCRIPT_DIR/build-packages.sh" || {
-    echo -e "${RED}Failed to build packages${NC}"
-    exit 1
-}
+if "$SCRIPT_DIR/build-packages.sh"; then
+    echo -e "${GREEN}Custom packages built successfully${NC}"
+else
+    echo -e "${YELLOW}Warning: Some packages failed to build, continuing with ISO build...${NC}"
+fi
 
 # Build ISO using livemedia-creator
 echo -e "${GREEN}Building ISO with livemedia-creator...${NC}"
 
 livemedia-creator \
     --make-iso \
-    --iso-size=4096 \
     --ks="$KICKSTART_FILE" \
     --iso-name="$ISO_NAME" \
     --project="VaultOS" \
     --releasever="$(rpm -q --qf '%{VERSION}' fedora-release 2>/dev/null || echo '40')" \
     --volid="VaultOS" \
     --nomacboot \
-    --no-virt || {
+    --no-virt \
+    --resultdir="$OUTPUT_DIR" || {
     echo -e "${RED}Failed to create ISO${NC}"
     exit 1
 }
