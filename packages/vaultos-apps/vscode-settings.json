@@ -1,0 +1,7 @@
+{
+  "workbench.colorTheme": "VaultOS Pip-Boy",
+  "workbench.colorCustomizations": {
+    "editor.background": "#000000",
+    "editor.foreground": "#00FF41"
+  }
+}

@@ -31,17 +31,39 @@ build_package() {
     
     echo -e "${GREEN}Building package: $package_name${NC}"
     
+    # Extract version from spec file (check %define version first, then Version: line)
+    local version=$(grep -E "^%define version|^%define_version" "$spec_file" | awk '{print $3}' | head -1 | tr -d '\n\r ')
+    if [ -z "$version" ]; then
+        version=$(grep -E "^Version:" "$spec_file" | awk '{print $2}' | head -1 | sed 's/%{version}//' | tr -d '\n\r ')
+    fi
+    if [ -z "$version" ] || [[ "$version" == *"%"* ]]; then
+        version="1.0.0"
+        echo -e "${YELLOW}Warning: Could not find version in spec, using default: $version${NC}"
+    fi
+    
     # Copy spec file to SPECS
     cp "$spec_file" "$RPMBUILD_DIR/SPECS/"
     
-    # Prepare sources
+    # Prepare sources - create tarball with correct version in name
     if [ -d "$PACKAGES_DIR/$package_name" ]; then
-        tar -czf "$RPMBUILD_DIR/SOURCES/$package_name.tar.gz" \
-            -C "$PACKAGES_DIR" "$package_name" || true
+        local tarball_name="${package_name}-${version}.tar.gz"
+        # Create a temporary directory with the versioned name
+        local temp_dir=$(mktemp -d)
+        cp -r "$PACKAGES_DIR/$package_name" "$temp_dir/${package_name}-${version}"
+        tar -czf "$RPMBUILD_DIR/SOURCES/$tarball_name" \
+            -C "$temp_dir" "${package_name}-${version}" || {
+            rm -rf "$temp_dir"
+            echo -e "${RED}Failed to create tarball for $package_name${NC}"
+            return 1
+        }
+        rm -rf "$temp_dir"
+        echo "Created source tarball: $tarball_name"
+    else
+        echo -e "${YELLOW}Warning: Package directory not found: $PACKAGES_DIR/$package_name${NC}"
     fi
     
-    # Build the package
-    rpmbuild -ba "$RPMBUILD_DIR/SPECS/$package_name.spec" || {
+    # Build the package (without debuginfo to avoid empty debugsourcefiles issues)
+    rpmbuild -ba --nodebuginfo "$RPMBUILD_DIR/SPECS/$package_name.spec" || {
         echo -e "${RED}Failed to build $package_name${NC}"
         return 1
     }
@@ -49,11 +71,18 @@ build_package() {
     echo -e "${GREEN}Successfully built $package_name${NC}"
 }
 
-# Build all packages
+# Build all packages (continue on errors to build as many as possible)
+BUILT_COUNT=0
+FAILED_COUNT=0
 if [ -d "$PACKAGES_DIR" ]; then
     for spec_file in "$PACKAGES_DIR"/*/*.spec; do
         if [ -f "$spec_file" ]; then
-            build_package "$spec_file"
+            if build_package "$spec_file"; then
+                BUILT_COUNT=$((BUILT_COUNT + 1))
+            else
+                FAILED_COUNT=$((FAILED_COUNT + 1))
+                echo -e "${YELLOW}Continuing with other packages...${NC}"
+            fi
         fi
     done
 else
@@ -61,5 +90,12 @@ else
 fi
 
 echo -e "${GREEN}Package build complete!${NC}"
+echo "Built $BUILT_COUNT packages successfully, $FAILED_COUNT failed"
 echo "Built packages are in: $RPMBUILD_DIR/RPMS/"
 
+# Exit successfully if at least one package built
+if [ $BUILT_COUNT -gt 0 ]; then
+    exit 0
+else
+    exit 1
+fi

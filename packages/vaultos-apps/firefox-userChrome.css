@@ -1,0 +1,8 @@
+/* VaultOS Firefox Theme - Pip-Boy Green */
+/* Placeholder - customize as needed */
+@-moz-document url(chrome://browser/content/browser.xhtml) {
+  :root {
+    --pipboy-green: #00FF41;
+    --vault-background: #000000;
+  }
+}

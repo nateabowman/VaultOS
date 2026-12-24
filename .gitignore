@@ -1,0 +1,15 @@
+# Log files
+*.log
+**/*.log
+
+# Build artifacts
+iso/
+
+# Temporary files
+*.tmp
+*.swp
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
