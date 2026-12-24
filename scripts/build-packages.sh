@@ -78,9 +78,9 @@ if [ -d "$PACKAGES_DIR" ]; then
     for spec_file in "$PACKAGES_DIR"/*/*.spec; do
         if [ -f "$spec_file" ]; then
             if build_package "$spec_file"; then
-                ((BUILT_COUNT++))
+                BUILT_COUNT=$((BUILT_COUNT + 1))
             else
-                ((FAILED_COUNT++))
+                FAILED_COUNT=$((FAILED_COUNT + 1))
                 echo -e "${YELLOW}Continuing with other packages...${NC}"
             fi
         fi
